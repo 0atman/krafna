@@ -8,15 +8,15 @@ pub struct PeekableDeque<T> {
 
 impl<T: Display> PeekableDeque<T> {
     // Method to peek at the next item without removing it
-    pub fn peek(&self) -> Option<&T> {
+    #[must_use] pub fn peek(&self) -> Option<&T> {
         self.deque.get(self.index)
     }
 
-    pub fn back(&mut self, n: usize) {
-        self.index = self.index.saturating_sub(n)
+    pub const fn back(&mut self, n: usize) {
+        self.index = self.index.saturating_sub(n);
     }
 
-    pub fn end(&self) -> bool {
+    #[must_use] pub const fn end(&self) -> bool {
         self.index >= self.deque.len()
     }
 }
@@ -29,24 +29,24 @@ impl<T: Display> Display for PeekableDeque<T> {
             .enumerate()
             .map(|(i, c)| {
                 if i == self.index {
-                    format!("[{}]", c)
+                    format!("[{c}]")
                 } else {
-                    format!("{}", c)
+                    format!("{c}")
                 }
             })
             .collect();
 
         if self.end() {
-            return write!(f, "{}[]", formatted_str);
+            return write!(f, "{formatted_str}[]");
         }
 
-        write!(f, "{}", formatted_str)
+        write!(f, "{formatted_str}")
     }
 }
 
 impl<T> FromIterator<T> for PeekableDeque<T> {
     fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> Self {
-        PeekableDeque {
+        Self {
             deque: iter.into_iter().collect(),
             index: 0,
         }

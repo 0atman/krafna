@@ -8,7 +8,7 @@ use std::{fmt::Display, str::FromStr};
 
 use crate::libs::peekable_deque::PeekableDeque;
 
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum Operator {
     And,
     Or,
@@ -30,35 +30,35 @@ pub enum Operator {
 }
 
 impl Operator {
-    const OPERATOR_MAP: phf::Map<&'static str, Operator> = phf::phf_map! {
-        "AND" => Operator::And,
-        "OR" => Operator::Or,
-        "IN" => Operator::In,
-        "<" => Operator::Lt,
-        "<=" => Operator::Lte,
-        ">" => Operator::Gt,
-        ">=" => Operator::Gte,
-        "==" => Operator::Eq,
-        "!=" => Operator::Neq,
-        "LIKE" => Operator::Like,
-        "NOT LIKE" => Operator::NotLike,
-        "+" => Operator::Plus,
-        "-" => Operator::Minus,
-        "*" => Operator::Multiply,
-        "/" => Operator::Divide,
-        "**" => Operator::Power,
-        "//" => Operator::FloorDivide,
+    const OPERATOR_MAP: phf::Map<&'static str, Self> = phf::phf_map! {
+        "AND" => Self::And,
+        "OR" => Self::Or,
+        "IN" => Self::In,
+        "<" => Self::Lt,
+        "<=" => Self::Lte,
+        ">" => Self::Gt,
+        ">=" => Self::Gte,
+        "==" => Self::Eq,
+        "!=" => Self::Neq,
+        "LIKE" => Self::Like,
+        "NOT LIKE" => Self::NotLike,
+        "+" => Self::Plus,
+        "-" => Self::Minus,
+        "*" => Self::Multiply,
+        "/" => Self::Divide,
+        "**" => Self::Power,
+        "//" => Self::FloorDivide,
     };
 
-    pub fn get_operator_first_chars() -> String {
+    #[must_use] pub fn get_operator_first_chars() -> String {
         Self::OPERATOR_MAP
             .keys()
             .map(|s| s.chars().next().unwrap())
             .collect::<String>()
     }
 
-    pub fn strings_hash() -> HashSet<&'static str> {
-        Self::OPERATOR_MAP.keys().cloned().collect()
+    #[must_use] pub fn strings_hash() -> HashSet<&'static str> {
+        Self::OPERATOR_MAP.keys().copied().collect()
     }
 }
 
@@ -68,7 +68,7 @@ impl FromStr for Operator {
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match Self::OPERATOR_MAP.get(s.to_uppercase().as_str()).cloned() {
             Some(op) => Ok(op),
-            None => Err(format!("Unknown operator: {}", s)),
+            None => Err(format!("Unknown operator: {s}")),
         }
     }
 }
@@ -96,8 +96,8 @@ pub enum FunctionArg {
 }
 
 impl Function {
-    pub fn new(name: String, args: Vec<FunctionArg>) -> Self {
-        Function { name, args }
+    #[must_use] pub const fn new(name: String, args: Vec<FunctionArg>) -> Self {
+        Self { name, args }
     }
 }
 
@@ -112,112 +112,112 @@ pub enum FieldValue {
 }
 
 impl FieldValue {
-    pub fn contains(&self, other: &Self) -> bool {
+    #[must_use] pub fn contains(&self, other: &Self) -> bool {
         match (self, other) {
-            (FieldValue::List(list), _) => list.contains(other),
-            (FieldValue::String(str), FieldValue::String(other_str)) => str.contains(other_str),
+            (Self::List(list), _) => list.contains(other),
+            (Self::String(str), Self::String(other_str)) => str.contains(other_str),
             _ => false,
         }
     }
 
-    pub fn as_list(&self) -> Option<&Vec<FieldValue>> {
+    #[must_use] pub const fn as_list(&self) -> Option<&Vec<Self>> {
         match self {
-            FieldValue::List(list) => Some(list),
+            Self::List(list) => Some(list),
             _ => None,
         }
     }
 
-    pub fn as_string(&self) -> Option<&String> {
+    #[must_use] pub const fn as_string(&self) -> Option<&String> {
         match self {
-            FieldValue::String(s) => Some(s),
+            Self::String(s) => Some(s),
             _ => None,
         }
     }
 
-    pub fn as_f64(&self) -> Option<f64> {
+    #[must_use] pub const fn as_f64(&self) -> Option<f64> {
         match self {
-            FieldValue::Number(n) => Some(*n),
+            Self::Number(n) => Some(*n),
             _ => None,
         }
     }
 
-    pub fn as_bool(&self) -> Option<bool> {
+    #[must_use] pub const fn as_bool(&self) -> Option<bool> {
         match self {
-            FieldValue::Bool(b) => Some(*b),
+            Self::Bool(b) => Some(*b),
             _ => None,
         }
     }
 
     pub fn add(&self, other: &Self) -> Result<Self, String> {
         match (self, other) {
-            (FieldValue::List(list), FieldValue::List(other_list)) => {
+            (Self::List(list), Self::List(other_list)) => {
                 let mut new_list = list.clone();
                 new_list.extend(other_list.iter().cloned());
-                Ok(FieldValue::List(new_list))
+                Ok(Self::List(new_list))
             }
-            (FieldValue::String(s), FieldValue::String(other_s)) => {
-                Ok(FieldValue::String(format!("{}{}", s, other_s)))
+            (Self::String(s), Self::String(other_s)) => {
+                Ok(Self::String(format!("{s}{other_s}")))
             }
-            (FieldValue::Number(n), FieldValue::Number(other_n)) => {
-                Ok(FieldValue::Number(n + other_n))
+            (Self::Number(n), Self::Number(other_n)) => {
+                Ok(Self::Number(n + other_n))
             }
-            _ => Err(format!("Can't add {:?} and {:?}", self, other)),
+            _ => Err(format!("Can't add {self:?} and {other:?}")),
         }
     }
 
     pub fn subtract(&self, other: &Self) -> Result<Self, String> {
         match (self, other) {
-            (FieldValue::List(list), FieldValue::List(other_list)) => {
+            (Self::List(list), Self::List(other_list)) => {
                 let mut new_list = list.clone();
                 new_list.retain(|item| !other_list.contains(item));
-                Ok(FieldValue::List(new_list))
+                Ok(Self::List(new_list))
             }
-            (FieldValue::Number(n), FieldValue::Number(other_n)) => {
-                Ok(FieldValue::Number(n - other_n))
+            (Self::Number(n), Self::Number(other_n)) => {
+                Ok(Self::Number(n - other_n))
             }
-            _ => Err(format!("Can't substract {:?} and {:?}", self, other)),
+            _ => Err(format!("Can't substract {self:?} and {other:?}")),
         }
     }
 
     pub fn multiply(&self, other: &Self) -> Result<Self, String> {
         match (self, other) {
-            (FieldValue::Number(n), FieldValue::Number(other_n)) => {
-                Ok(FieldValue::Number(n * other_n))
+            (Self::Number(n), Self::Number(other_n)) => {
+                Ok(Self::Number(n * other_n))
             }
-            _ => Err(format!("Can't multiply {:?} and {:?}", self, other)),
+            _ => Err(format!("Can't multiply {self:?} and {other:?}")),
         }
     }
 
     pub fn divide(&self, other: &Self) -> Result<Self, String> {
         match (self, other) {
-            (FieldValue::Number(n), FieldValue::Number(other_n)) => {
+            (Self::Number(n), Self::Number(other_n)) => {
                 if *other_n == 0.0 {
                     return Err("Division by zero!".to_string());
                 }
-                Ok(FieldValue::Number(n / other_n))
+                Ok(Self::Number(n / other_n))
             }
-            _ => Err(format!("Can't divide {:?} and {:?}", self, other)),
+            _ => Err(format!("Can't divide {self:?} and {other:?}")),
         }
     }
 
     pub fn power(&self, other: &Self) -> Result<Self, String> {
         match (self, other) {
-            (FieldValue::Number(n), FieldValue::Number(other_n)) => {
-                Ok(FieldValue::Number(n.powf(*other_n)))
+            (Self::Number(n), Self::Number(other_n)) => {
+                Ok(Self::Number(n.powf(*other_n)))
             }
-            _ => Err(format!("Can't power {:?} and {:?}", self, other)),
+            _ => Err(format!("Can't power {self:?} and {other:?}")),
         }
     }
 
     pub fn floor_divide(&self, other: &Self) -> Result<Self, String> {
         match (self, other) {
-            (FieldValue::Number(n), FieldValue::Number(other_n)) => {
+            (Self::Number(n), Self::Number(other_n)) => {
                 if *other_n == 0.0 {
                     return Err("Division by zero!".to_string());
                 }
-                Ok(FieldValue::Number((n / other_n).floor()))
+                Ok(Self::Number((n / other_n).floor()))
             }
-            _ => Err(format!("Can't floor divide {:?} and {:?}", self, other)),
+            _ => Err(format!("Can't floor divide {self:?} and {other:?}")),
         }
     }
 }
@@ -228,12 +228,12 @@ impl Display for FieldValue {
             f,
             "{}",
             match self {
-                FieldValue::Null => "NULL".to_string(),
-                FieldValue::String(s) => s.clone(),
-                FieldValue::Number(n) => n.to_string(),
-                FieldValue::Bool(b) => b.to_string(),
-                FieldValue::List(list) => {
-                    let elements: Vec<String> = list.iter().map(|item| item.to_string()).collect();
+                Self::Null => "NULL".to_string(),
+                Self::String(s) => s.clone(),
+                Self::Number(n) => n.to_string(),
+                Self::Bool(b) => b.to_string(),
+                Self::List(list) => {
+                    let elements: Vec<String> = list.iter().map(std::string::ToString::to_string).collect();
                     format!("[{}]", elements.join(", "))
                 }
             }
@@ -241,22 +241,22 @@ impl Display for FieldValue {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct OrderByFieldOption {
     pub field_name: String,
     pub order_direction: OrderDirection,
 }
 
 impl OrderByFieldOption {
-    pub fn new(field_name: String, order_direction: OrderDirection) -> Self {
-        OrderByFieldOption {
+    #[must_use] pub const fn new(field_name: String, order_direction: OrderDirection) -> Self {
+        Self {
             field_name,
             order_direction,
         }
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum OrderDirection {
     ASC,
     DESC,
@@ -275,17 +275,16 @@ impl FromStr for Query {
 
     fn from_str(query: &str) -> Result<Self, Self::Err> {
         let mut peekable_query: PeekableDeque<char> = PeekableDeque::from_iter(query.chars());
-        Query::parse_whitespaces(&mut peekable_query);
+        Self::parse_whitespaces(&mut peekable_query);
 
         let mut select_fields = Vec::new();
         if let Some(&peeked_char) = peekable_query.peek() {
             if peeked_char == 's' || peeked_char == 'S' {
-                select_fields = match Query::parse_select(&mut peekable_query) {
+                select_fields = match Self::parse_select(&mut peekable_query) {
                     Ok(sf) => sf,
                     Err(error) => {
                         return Err(format!(
-                            "Error parsing SELECT: {}, Query: \"{}\"",
-                            error, peekable_query
+                            "Error parsing SELECT: {error}, Query: \"{peekable_query}\""
                         ))
                     }
                 };
@@ -297,12 +296,11 @@ impl FromStr for Query {
         let mut from_function = None;
         if let Some(&peeked_char) = peekable_query.peek() {
             if peeked_char == 'f' || peeked_char == 'F' {
-                from_function = match Query::parse_from(&mut peekable_query) {
+                from_function = match Self::parse_from(&mut peekable_query) {
                     Ok(ft) => Some(ft),
                     Err(error) => {
                         return Err(format!(
-                            "Error parsing FROM: {}, Query: \"{}\"",
-                            error, peekable_query
+                            "Error parsing FROM: {error}, Query: \"{peekable_query}\""
                         ))
                     }
                 };
@@ -310,21 +308,20 @@ impl FromStr for Query {
         }
 
         if !peekable_query.end() && from_function.is_some() {
-            if let Err(error) = Query::parse_mandatory_whitespace(&mut peekable_query) {
-                return Err(format!("{} Query: \"{}\"", error, peekable_query));
+            if let Err(error) = Self::parse_mandatory_whitespace(&mut peekable_query) {
+                return Err(format!("{error} Query: \"{peekable_query}\""));
             }
         }
-        Query::parse_whitespaces(&mut peekable_query);
+        Self::parse_whitespaces(&mut peekable_query);
 
         let mut where_expression = Vec::new();
         if let Some(&peeked_char) = peekable_query.peek() {
             if peeked_char == 'w' || peeked_char == 'W' {
-                where_expression = match Query::parse_where(&mut peekable_query) {
+                where_expression = match Self::parse_where(&mut peekable_query) {
                     Ok(we) => we,
                     Err(error) => {
                         return Err(format!(
-                            "Error parsing WHERE: {}, Query: \"{}\"",
-                            error, peekable_query
+                            "Error parsing WHERE: {error}, Query: \"{peekable_query}\""
                         ));
                     }
                 };
@@ -337,17 +334,16 @@ impl FromStr for Query {
         //    Query::parse_mandatory_whitespace(&mut peekable_query)?;
         //    Query::parse_whitespaces(&mut peekable_query);
         //}
-        Query::parse_whitespaces(&mut peekable_query);
+        Self::parse_whitespaces(&mut peekable_query);
 
         let mut order_by_fields = Vec::new();
         if let Some(&peeked_char) = peekable_query.peek() {
             if peeked_char == 'o' || peeked_char == 'O' {
-                order_by_fields = match Query::parse_order_by(&mut peekable_query) {
+                order_by_fields = match Self::parse_order_by(&mut peekable_query) {
                     Ok(ob) => ob,
                     Err(error) => {
                         return Err(format!(
-                            "Error parsing ORDER BY: {}, Query: \"{}\"",
-                            error, peekable_query
+                            "Error parsing ORDER BY: {error}, Query: \"{peekable_query}\""
                         ));
                     }
                 };
@@ -358,7 +354,7 @@ impl FromStr for Query {
         //    return Err(format!("Unexpected character: {}", peeked_char));
         //}
 
-        Ok(Query::new(
+        Ok(Self::new(
             select_fields,
             from_function,
             where_expression,
@@ -368,13 +364,13 @@ impl FromStr for Query {
 }
 
 impl Query {
-    pub fn new(
+    #[must_use] pub const fn new(
         select_fields: Vec<String>,
         from_function: Option<Function>,
         where_expression: Vec<ExpressionElement>,
         order_by_fields: Vec<OrderByFieldOption>,
     ) -> Self {
-        Query {
+        Self {
             select_fields,
             from_function,
             where_expression,
@@ -383,23 +379,23 @@ impl Query {
     }
 
     pub fn parse_select(peekable_query: &mut PeekableDeque<char>) -> Result<Vec<String>, String> {
-        match Query::parse_keyword(peekable_query, "SELECT", false) {
+        match Self::parse_keyword(peekable_query, "SELECT", false) {
             Ok(()) => {}
             Err(error) => return Err(error),
         }
-        Query::parse_mandatory_whitespace(peekable_query)?;
+        Self::parse_mandatory_whitespace(peekable_query)?;
 
         let mut select_fields: Vec<String> = Vec::new();
 
         loop {
-            Query::parse_whitespaces(peekable_query);
+            Self::parse_whitespaces(peekable_query);
 
-            match Query::parse_field_name(peekable_query) {
+            match Self::parse_field_name(peekable_query) {
                 Ok(field_name) => select_fields.push(field_name),
                 Err(error) => return Err(error),
             }
 
-            Query::parse_whitespaces(peekable_query);
+            Self::parse_whitespaces(peekable_query);
 
             if let Some(&peeked_char) = peekable_query.peek() {
                 if peeked_char != ',' {
@@ -416,31 +412,31 @@ impl Query {
     }
 
     pub fn parse_from(peekable_query: &mut PeekableDeque<char>) -> Result<Function, String> {
-        match Query::parse_keyword(peekable_query, "FROM", false) {
+        match Self::parse_keyword(peekable_query, "FROM", false) {
             Ok(()) => {}
             Err(error) => return Err(error),
         }
 
-        Query::parse_mandatory_whitespace(peekable_query)?;
-        Query::parse_whitespaces(peekable_query);
+        Self::parse_mandatory_whitespace(peekable_query)?;
+        Self::parse_whitespaces(peekable_query);
 
-        Query::parse_function(peekable_query, None)
+        Self::parse_function(peekable_query, None)
     }
 
     // call only when you expect WHERE should happen
     fn parse_where(
         peekable_query: &mut PeekableDeque<char>,
     ) -> Result<Vec<ExpressionElement>, String> {
-        match Query::parse_keyword(peekable_query, "WHERE", false) {
+        match Self::parse_keyword(peekable_query, "WHERE", false) {
             Ok(()) => {}
             Err(error) => return Err(error),
         }
-        Query::parse_mandatory_whitespace(peekable_query)?;
-        Query::parse_whitespaces(peekable_query);
+        Self::parse_mandatory_whitespace(peekable_query)?;
+        Self::parse_whitespaces(peekable_query);
 
         let mut where_expression: Vec<ExpressionElement> = Vec::new();
 
-        match Query::parse_expression(peekable_query, &mut where_expression) {
+        match Self::parse_expression(peekable_query, &mut where_expression) {
             Ok(()) => {}
             Err(error) => return Err(error),
         }
@@ -452,27 +448,24 @@ impl Query {
     fn parse_order_by(
         peekable_query: &mut PeekableDeque<char>,
     ) -> Result<Vec<OrderByFieldOption>, String> {
-        match Query::parse_keyword(peekable_query, "ORDER BY", false) {
+        match Self::parse_keyword(peekable_query, "ORDER BY", false) {
             Ok(()) => {}
             Err(error) => return Err(error),
         }
-        Query::parse_mandatory_whitespace(peekable_query)?;
+        Self::parse_mandatory_whitespace(peekable_query)?;
 
         let mut order_by_options = Vec::new();
 
         loop {
-            Query::parse_whitespaces(peekable_query);
+            Self::parse_whitespaces(peekable_query);
 
-            let field_name = match Query::parse_field_name(peekable_query) {
-                Ok(field_name) => field_name,
-                Err(error) => return Err(error),
-            };
-            Query::parse_whitespaces(peekable_query);
+            let field_name = Self::parse_field_name(peekable_query)?;
+            Self::parse_whitespaces(peekable_query);
 
             let mut order_direction = OrderDirection::ASC;
             if let Some(&peeked_char) = peekable_query.peek() {
                 if peeked_char != ',' {
-                    match Query::parse_sort_direction(peekable_query) {
+                    match Self::parse_sort_direction(peekable_query) {
                         Ok(od) => order_direction = od,
                         Err(error) => return Err(error),
                     }
@@ -499,12 +492,12 @@ impl Query {
     ) -> Result<(), String> {
         if let Some(&peeked_char) = peekable_query.peek() {
             if peeked_char == '(' {
-                match Query::parse_bracket_expression(peekable_query, expression_elements) {
+                match Self::parse_bracket_expression(peekable_query, expression_elements) {
                     Ok(()) => {}
                     Err(error) => return Err(error),
                 }
             } else {
-                match Query::parse_no_bracket_expression(peekable_query, expression_elements) {
+                match Self::parse_no_bracket_expression(peekable_query, expression_elements) {
                     Ok(()) => {}
                     Err(error) => return Err(error),
                 }
@@ -512,7 +505,7 @@ impl Query {
         } else {
             return Err("Expected expression, but found nothing".to_string());
         }
-        Query::parse_whitespaces(peekable_query);
+        Self::parse_whitespaces(peekable_query);
 
         Ok(())
     }
@@ -523,60 +516,60 @@ impl Query {
     ) -> Result<(), String> {
         if let Some(&peeked_char) = peekable_query.peek() {
             if peeked_char != '(' {
-                return Err(format!("Expected a '(', but found: {}", peeked_char));
+                return Err(format!("Expected a '(', but found: {peeked_char}"));
             }
         }
         expression_elements.push(ExpressionElement::OpenedBracket);
         peekable_query.next();
-        Query::parse_whitespaces(peekable_query);
+        Self::parse_whitespaces(peekable_query);
 
-        match Query::parse_expression(peekable_query, expression_elements) {
+        match Self::parse_expression(peekable_query, expression_elements) {
             Ok(()) => {}
             Err(error) => return Err(error),
         }
 
         if let Some(&peeked_char) = peekable_query.peek() {
             if peeked_char != ')' {
-                return Err(format!("Expected a ')', but found: {}", peeked_char));
+                return Err(format!("Expected a ')', but found: {peeked_char}"));
             }
         } else {
             return Err("Expected a ')', but found nothing".to_string());
         }
         expression_elements.push(ExpressionElement::ClosedBracket);
         peekable_query.next();
-        Query::parse_whitespaces(peekable_query);
+        Self::parse_whitespaces(peekable_query);
 
-        match Query::try_parse_operator(peekable_query) {
+        match Self::try_parse_operator(peekable_query) {
             Ok(op) => expression_elements.push(ExpressionElement::Operator(op)),
             Err(_) => return Ok(()),
         }
-        Query::parse_whitespaces(peekable_query);
+        Self::parse_whitespaces(peekable_query);
 
-        Query::parse_expression(peekable_query, expression_elements)
+        Self::parse_expression(peekable_query, expression_elements)
     }
 
     fn parse_no_bracket_expression(
         peekable_query: &mut PeekableDeque<char>,
         expression_elements: &mut Vec<ExpressionElement>,
     ) -> Result<(), String> {
-        match Query::parse_bool_field_name_or_function(peekable_query) {
+        match Self::parse_bool_field_name_or_function(peekable_query) {
             Ok(field_name_or_function) => expression_elements.push(field_name_or_function),
-            Err(_) => match Query::parse_field_value(peekable_query) {
+            Err(_) => match Self::parse_field_value(peekable_query) {
                 Ok(fv) => expression_elements.push(ExpressionElement::FieldValue(fv)),
                 Err(_) => return Err("No FieldValue, Function, nor FieldName found!".to_string()),
             },
         }
-        Query::parse_whitespaces(peekable_query);
+        Self::parse_whitespaces(peekable_query);
 
         loop {
             // TODO: allow fields without operator for cases where field is boolean
-            match Query::try_parse_operator(peekable_query) {
+            match Self::try_parse_operator(peekable_query) {
                 Ok(op) => expression_elements.push(ExpressionElement::Operator(op)),
                 Err(_) => return Ok(()),
             }
-            Query::parse_whitespaces(peekable_query);
+            Self::parse_whitespaces(peekable_query);
 
-            match Query::parse_expression(peekable_query, expression_elements) {
+            match Self::parse_expression(peekable_query, expression_elements) {
                 Ok(()) => {}
                 Err(error) => return Err(error),
             }
@@ -586,7 +579,7 @@ impl Query {
     fn try_parse_operator(peekable_query: &mut PeekableDeque<char>) -> Result<Operator, String> {
         if let Some(&peeked_char) = peekable_query.peek() {
             if !Operator::get_operator_first_chars().contains(peeked_char.to_ascii_uppercase()) {
-                return Err(format!("No operator starts with {}", peeked_char));
+                return Err(format!("No operator starts with {peeked_char}"));
             }
         }
 
@@ -618,13 +611,13 @@ impl Query {
     }
 
     fn parse_field_value(peekable_query: &mut PeekableDeque<char>) -> Result<FieldValue, String> {
-        if let Ok(str) = Query::parse_string(peekable_query) {
+        if let Ok(str) = Self::parse_string(peekable_query) {
             return Ok(FieldValue::String(str));
         }
-        if let Ok(num) = Query::parse_number(peekable_query) {
+        if let Ok(num) = Self::parse_number(peekable_query) {
             return Ok(FieldValue::Number(num));
         }
-        if let Ok(bv) = Query::parse_bool(peekable_query) {
+        if let Ok(bv) = Self::parse_bool(peekable_query) {
             return Ok(FieldValue::Bool(bv));
         }
 
@@ -635,8 +628,7 @@ impl Query {
         if let Some(&peeked_char) = peekable_query.peek() {
             if peeked_char != '"' && peeked_char != '\'' {
                 return Err(format!(
-                    "Expected a quote symbol, but found: {}",
-                    peeked_char
+                    "Expected a quote symbol, but found: {peeked_char}"
                 ));
             }
         } else {
@@ -657,7 +649,7 @@ impl Query {
             peekable_query.next();
         }
 
-        Err(format!("Query ended before string ({}) was closed!", str))
+        Err(format!("Query ended before string ({str}) was closed!"))
     }
 
     fn parse_number(peekable_query: &mut PeekableDeque<char>) -> Result<f64, String> {
@@ -666,7 +658,7 @@ impl Query {
         if let Some(&peeked_char) = peekable_query.peek() {
             // First char can be minus or a number
             if !peeked_char.is_numeric() && peeked_char != '-' {
-                return Err(format!("Number can not start with {}!", peeked_char));
+                return Err(format!("Number can not start with {peeked_char}!"));
             }
             number.push(peeked_char);
             peekable_query.next();
@@ -678,7 +670,7 @@ impl Query {
         if number.chars().nth(0).unwrap() == '-' {
             if let Some(&peeked_char) = peekable_query.peek() {
                 if !peeked_char.is_numeric() {
-                    return Err(format!("Number can not start with {}!", peeked_char));
+                    return Err(format!("Number can not start with {peeked_char}!"));
                 }
                 number.push(peeked_char);
                 peekable_query.next();
@@ -711,14 +703,14 @@ impl Query {
     fn parse_bool_field_name_or_function(
         peekable_query: &mut PeekableDeque<char>,
     ) -> Result<ExpressionElement, String> {
-        let field_name = match Query::parse_field_name(peekable_query) {
+        let field_name = match Self::parse_field_name(peekable_query) {
             Ok(field_name) => field_name,
             Err(_) => return Err("No Function, nor FieldName found!".to_string()),
         };
 
         if let Some(&peeked_char) = peekable_query.peek() {
             if peeked_char == '(' {
-                match Query::parse_function(peekable_query, Some(field_name)) {
+                match Self::parse_function(peekable_query, Some(field_name)) {
                     Ok(func) => return Ok(ExpressionElement::Function(func)),
                     Err(error) => return Err(error),
                 }
@@ -744,10 +736,7 @@ impl Query {
             Some(_fn) => _fn,
             None => {
                 // parse it
-                match Query::parse_field_name(peekable_query) {
-                    Ok(field_name) => field_name,
-                    Err(error) => return Err(error),
-                }
+                Self::parse_field_name(peekable_query)?
             }
         };
 
@@ -757,7 +746,7 @@ impl Query {
             if peeked_char == '(' {
                 peekable_query.next();
             } else {
-                return Err(format!("Expected '(', but found {}", peeked_char));
+                return Err(format!("Expected '(', but found {peeked_char}"));
             }
         } else {
             return Err("Expected '(', but found nothing".to_string());
@@ -765,7 +754,7 @@ impl Query {
 
         let mut found_comma = false;
         loop {
-            Query::parse_whitespaces(peekable_query);
+            Self::parse_whitespaces(peekable_query);
 
             if let Some(&peeked_char) = peekable_query.peek() {
                 if peeked_char == ')' {
@@ -775,12 +764,12 @@ impl Query {
                     peekable_query.next();
                     break;
                 } else if !found_comma && !args.is_empty() {
-                    return Err(format!("Expected ',' or ')', but found {}", peeked_char));
+                    return Err(format!("Expected ',' or ')', but found {peeked_char}"));
                 }
             }
 
             // Try parse Bool or Field name, if not then filed value
-            match Query::parse_field_name(peekable_query) {
+            match Self::parse_field_name(peekable_query) {
                 Ok(field_name) => {
                     if let Ok(bool_value) = field_name.parse::<bool>() {
                         args.push(FunctionArg::FieldValue(FieldValue::Bool(bool_value)));
@@ -788,13 +777,13 @@ impl Query {
                         args.push(FunctionArg::FieldName(field_name));
                     }
                 }
-                Err(_) => match Query::parse_field_value(peekable_query) {
+                Err(_) => match Self::parse_field_value(peekable_query) {
                     Ok(fv) => args.push(FunctionArg::FieldValue(fv)),
                     Err(error) => return Err(error),
                 },
-            };
+            }
 
-            Query::parse_whitespaces(peekable_query);
+            Self::parse_whitespaces(peekable_query);
 
             found_comma = false;
             if let Some(&peeked_char) = peekable_query.peek() {
@@ -814,7 +803,7 @@ impl Query {
         if let Some(&peeked_char) = peekable_query.peek() {
             // First char can be letter or underscore
             if !peeked_char.is_alphabetic() && peeked_char != '_' {
-                return Err(format!("Field name expected. They must start with letter, underscore or a minus, found: {}", peeked_char));
+                return Err(format!("Field name expected. They must start with letter, underscore or a minus, found: {peeked_char}"));
             }
             field_name.push(peeked_char);
         } else {
@@ -847,11 +836,11 @@ impl Query {
     fn parse_sort_direction(
         peekable_query: &mut PeekableDeque<char>,
     ) -> Result<OrderDirection, String> {
-        match Query::parse_keyword(peekable_query, "ASC", false) {
+        match Self::parse_keyword(peekable_query, "ASC", false) {
             Ok(()) => Ok(OrderDirection::ASC),
-            Err(_) => match Query::parse_keyword(peekable_query, "DESC", false) {
+            Err(_) => match Self::parse_keyword(peekable_query, "DESC", false) {
                 Ok(()) => Ok(OrderDirection::DESC),
-                Err(_) => Err(format!("Expected ASC or DESC: {:?}!", peekable_query)),
+                Err(_) => Err(format!("Expected ASC or DESC: {peekable_query:?}!")),
             },
         }
     }
@@ -871,20 +860,18 @@ impl Query {
                 let match_condition = if case_sensitive {
                     peeked_char == expected_char
                 } else {
-                    peeked_char.to_ascii_lowercase() == expected_char.to_ascii_lowercase()
+                    peeked_char.eq_ignore_ascii_case(&expected_char)
                 };
 
                 if !match_condition {
                     return Err(format!(
-                        "Expected {}, but instead found: '{}'!",
-                        keyword, matched
+                        "Expected {keyword}, but instead found: '{matched}'!"
                     ));
                 }
                 peekable_query.next();
             } else {
                 return Err(format!(
-                    "Expected {}, but instead found: '{}'!",
-                    keyword, matched
+                    "Expected {keyword}, but instead found: '{matched}'!"
                 ));
             }
         }
@@ -909,7 +896,7 @@ impl Query {
         // mandatory wihtespace
         if let Some(&peeked_char) = peekable_query.peek() {
             if !peeked_char.is_whitespace() {
-                return Err(format!("Expected whitespace, but found {}!", peeked_char));
+                return Err(format!("Expected whitespace, but found {peeked_char}!"));
             }
         } else {
             return Err("Expected a whitespace, but fonud nothing!".to_string());

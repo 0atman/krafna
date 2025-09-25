@@ -165,21 +165,21 @@ fn load_cache() -> HashMap<String, MarkdownFileInfo> {
     let file_path = match get_cache_file_path() {
         Ok(path) => path,
         Err(e) => {
-            eprintln!("[LOAD MD CACHE] Error getting file path: {}", e);
+            eprintln!("[LOAD MD CACHE] Error getting file path: {e}");
             return HashMap::new();
         }
     };
     let file = match File::open(file_path) {
         Ok(file) => file,
         Err(e) => {
-            eprintln!("[LOAD MD CACHE] Error opening a file: {}", e);
+            eprintln!("[LOAD MD CACHE] Error opening a file: {e}");
             return HashMap::new();
         }
     };
     let reader = BufReader::new(file);
     bincode::deserialize_from::<BufReader<File>, HashMap<String, MarkdownFileInfo>>(reader)
         .unwrap_or_else(|e| {
-            eprintln!("[LOAD MD CACHE] Error deserializing: {}", e);
+            eprintln!("[LOAD MD CACHE] Error deserializing: {e}");
             HashMap::new()
         })
 }
@@ -190,7 +190,7 @@ fn get_markdown_files(dir: &String) -> Result<Vec<PathBuf>, Box<dyn Error>> {
     for entry in WalkDir::new(dir)
         .follow_links(true)
         .into_iter()
-        .filter_map(|e| e.ok())
+        .filter_map(std::result::Result::ok)
     {
         if entry.file_type().is_file() {
             let path = entry.path();
@@ -282,7 +282,7 @@ fn find_matching_path(
     let exact_matches: Vec<&String> = file_paths
         .iter()
         .filter(|path| {
-            path.ends_with(cleaned_link) || path.ends_with(&format!("{}.md", cleaned_link))
+            path.ends_with(cleaned_link) || path.ends_with(&format!("{cleaned_link}.md"))
         })
         .collect();
 
@@ -364,9 +364,7 @@ fn parse_file(path: &PathBuf, matter: &Matter<YAML>) -> Result<MarkdownFileInfo,
     let result = matter.parse(&content);
     let mut frontmatter = result
         .data
-        .as_ref()
-        .map(gray_matter_pod_to_pod)
-        .unwrap_or_else(Pod::new_hash);
+        .as_ref().map_or_else(Pod::new_hash, gray_matter_pod_to_pod);
     let markdown_content = result.content;
 
     let file_data = get_file_info(path);
@@ -376,7 +374,7 @@ fn parse_file(path: &PathBuf, matter: &Matter<YAML>) -> Result<MarkdownFileInfo,
     let mut mdf_info = parse_markdown_content(&markdown_content, &file_data);
     mdf_info.modified = match file_data.get("modified") {
         Some(modified_pod) => modified_pod.to_string(),
-        None => "".to_string(),
+        None => String::new(),
     };
     mdf_info.frontmatter = frontmatter;
 
@@ -394,8 +392,8 @@ fn parse_markdown_content(
     );
 
     let mut mdf_info = MarkdownFileInfo {
-        modified: "".to_string(),
-        title: "".to_string(),
+        modified: String::new(),
+        title: String::new(),
         frontmatter: Pod::Null,
         code_blocks: vec![],
         links: vec![],
@@ -456,7 +454,7 @@ fn parse_markdown_content(
                             .collect::<String>()
                             .trim()
                             .to_string(),
-                    )
+                    );
                 }
                 current_code.clear();
                 current_code_lang.clear();
@@ -476,7 +474,7 @@ fn parse_markdown_content(
                     current_link_type = match link_type {
                         pulldown_cmark::LinkType::Inline => "inline".to_string(),
                         pulldown_cmark::LinkType::WikiLink { .. } => "wiki".to_string(),
-                        _ => "".to_string(),
+                        _ => String::new(),
                     };
                 }
             }
@@ -550,7 +548,7 @@ fn parse_markdown_content(
                 if in_task {
                     if in_link {
                         current_task
-                            .push_str(&format!("[{}]({})", current_link_text, current_link));
+                            .push_str(&format!("[{current_link_text}]({current_link})"));
                     } else {
                         current_task.push_str(&text);
                     }
@@ -614,7 +612,7 @@ fn prepare_task(
     );
     task_hm.insert("checked".to_string(), Pod::Boolean(task_checked));
 
-    let mut ords: Vec<String> = task_ord.iter().map(|n| n.to_string()).collect();
+    let mut ords: Vec<String> = task_ord.iter().map(std::string::ToString::to_string).collect();
     task_hm.insert("ord".to_string(), Pod::String(ords.join(".")));
 
     ords.pop();

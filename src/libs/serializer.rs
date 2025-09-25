@@ -1,6 +1,6 @@
 use crate::libs::data_fetcher::pod::Pod;
 
-pub fn pods_to_json(field_names: Vec<String>, pods: Vec<Pod>) -> String {
+#[must_use] pub fn pods_to_json(field_names: Vec<String>, pods: Vec<Pod>) -> String {
     let json_values: Vec<String> = pods
         .into_iter()
         .filter_map(|pod| {
@@ -17,7 +17,7 @@ pub fn pods_to_json(field_names: Vec<String>, pods: Vec<Pod>) -> String {
     format!("[{}]", json_values.join(","))
 }
 
-pub fn pods_to_tsv(field_names: Vec<String>, pods: Vec<Pod>) -> String {
+#[must_use] pub fn pods_to_tsv(field_names: Vec<String>, pods: Vec<Pod>) -> String {
     if pods.is_empty() {
         return String::new();
     }

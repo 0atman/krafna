@@ -1,5 +1,3 @@
-use std::error::Error;
-
 use clap::{Parser, ValueHint};
 
 use krafna::libs::data_fetcher::markdown_fetcher::fetch_code_snippets;
@@ -36,7 +34,7 @@ struct Args {
     json: bool,
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
+fn main() {
     let args = Args::parse();
 
     match args.query {
@@ -55,8 +53,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
     }
-
-    Ok(())
 }
 
 fn do_query(
@@ -70,17 +66,17 @@ fn do_query(
         Ok((fields, res)) => {
             if to_json {
                 let json = pods_to_json(fields, res);
-                println!("{}", json);
+                println!("{json}");
             } else {
                 let tsv = pods_to_tsv(fields, res);
-                println!("{}", tsv);
+                println!("{tsv}");
             }
         }
-        Err(error) => eprintln!("Error: {}", error),
+        Err(error) => eprintln!("Error: {error}"),
     }
 }
 
-fn find_files(dir: &String, to_json: bool) {
+fn find_files(dir: &str, to_json: bool) {
     match fetch_code_snippets(dir, "krafna".to_string()) {
         Ok(snippets) => {
             if to_json {
@@ -92,7 +88,7 @@ fn find_files(dir: &String, to_json: bool) {
                 println!("{}", snippets.join("\n"));
             }
         }
-        Err(error) => eprintln!("{}", error),
+        Err(error) => eprintln!("{error}"),
     }
 }
 

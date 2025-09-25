@@ -5,7 +5,6 @@ use std::sync::Mutex;
 
 use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, Utc};
 use lru::LruCache;
-use once_cell::sync::Lazy;
 use regex::Regex;
 
 use crate::libs::data_fetcher::fetch_data;
@@ -30,13 +29,12 @@ pub fn execute_query(
     // SELECT override if present
     if let Some(select_query) = select {
         let mut peekable_select_query: PeekableDeque<char> =
-            PeekableDeque::from_iter(format!("SELECT {}", select_query).chars());
+            PeekableDeque::from_iter(format!("SELECT {select_query}").chars());
         match Query::parse_select(&mut peekable_select_query) {
             Ok(select_fields) => query.select_fields = select_fields,
             Err(error) => {
                 return Err(format!(
-                    "Error parsing SELECT: {}, Query: \"{}\"",
-                    error, peekable_select_query
+                    "Error parsing SELECT: {error}, Query: \"{peekable_select_query}\""
                 )
                 .into())
             }
@@ -45,7 +43,7 @@ pub fn execute_query(
     // SELECT include/add fields to query SELECT fields
     if let Some(include_select_query) = include_fields {
         let mut peekable_select_query: PeekableDeque<char> =
-            PeekableDeque::from_iter(format!("SELECT {}", include_select_query).chars());
+            PeekableDeque::from_iter(format!("SELECT {include_select_query}").chars());
         match Query::parse_select(&mut peekable_select_query) {
             Ok(select_fields) => {
                 // TODO: Should not filter duplicates, but only append "include_fields" that are not
@@ -56,8 +54,7 @@ pub fn execute_query(
             Err(error) => {
                 if query.select_fields.is_empty() {
                     return Err(format!(
-                        "Error parsing SELECT: {}, Query: \"{}\"",
-                        error, peekable_select_query
+                        "Error parsing SELECT: {error}, Query: \"{peekable_select_query}\""
                     )
                     .into());
                 }
@@ -67,13 +64,12 @@ pub fn execute_query(
 
     if let Some(from_query) = from {
         let mut peekable_from_query: PeekableDeque<char> =
-            PeekableDeque::from_iter(format!("FROM {}", from_query).chars());
+            PeekableDeque::from_iter(format!("FROM {from_query}").chars());
         match Query::parse_from(&mut peekable_from_query) {
             Ok(from_function) => query.from_function = Some(from_function),
             Err(error) => {
                 return Err(format!(
-                    "Error parsing FROM: {}, Query: \"{}\"",
-                    error, peekable_from_query
+                    "Error parsing FROM: {error}, Query: \"{peekable_from_query}\""
                 )
                 .into())
             }
@@ -136,9 +132,8 @@ fn execute_order_by(fields: &Vec<OrderByFieldOption>, data: &mut [Pod]) -> Resul
                     return comparison;
                 } else if comparison.is_lt() {
                     return std::cmp::Ordering::Greater;
-                } else {
-                    return std::cmp::Ordering::Less;
                 }
+                return std::cmp::Ordering::Less;
             }
         }
 
@@ -195,7 +190,7 @@ fn evaluate_expression(
         match element {
             ExpressionElement::OpenedBracket => stack.push(ExpressionElement::OpenedBracket),
             ExpressionElement::FieldName(field_name) => {
-                queue.push(get_field_value(field_name, data))
+                queue.push(get_field_value(field_name, data));
             }
             ExpressionElement::FieldValue(field_value) => queue.push(field_value.clone()),
             ExpressionElement::Function(func) => queue.push(execute_function(func, data)?),
@@ -225,8 +220,7 @@ fn evaluate_expression(
 
     if queue.len() != 1 {
         return Err(format!(
-            "Expected exactly one element on the queue, but found {:?}!",
-            queue
+            "Expected exactly one element on the queue, but found {queue:?}!"
         ));
     }
 
@@ -251,8 +245,7 @@ fn evaluate_stack_operator(
         }
         _ => {
             return Err(format!(
-                "Expected operator on top of the stack, but found {:?}!",
-                should_be_operator
+                "Expected operator on top of the stack, but found {should_be_operator:?}!"
             ));
         }
     }
@@ -301,8 +294,8 @@ fn execute_operation(
     }
 }
 
-static REGEX_CACHE: Lazy<Mutex<LruCache<String, Regex>>> =
-    once_cell::sync::Lazy::new(|| Mutex::new(LruCache::new(NonZero::new(100).unwrap())));
+static REGEX_CACHE: std::sync::LazyLock<Mutex<LruCache<String, Regex>>> =
+    std::sync::LazyLock::new(|| Mutex::new(LruCache::new(NonZero::new(100).unwrap())));
 fn execute_operation_like(a: &FieldValue, b: &FieldValue) -> bool {
     match (a, b) {
         (FieldValue::String(a_str), FieldValue::String(b_str)) => {
@@ -327,7 +320,7 @@ fn execute_operation_like(a: &FieldValue, b: &FieldValue) -> bool {
 /***************************************************************************************************
 *************************************** VALUE getters **********************************************
 ***************************************************************************************************/
-pub fn get_field_value(field_name: &str, data: &Pod) -> FieldValue {
+#[must_use] pub fn get_field_value(field_name: &str, data: &Pod) -> FieldValue {
     match data.nested_get(field_name) {
         Some(Pod::String(str)) => FieldValue::String(str.clone()),
         Some(Pod::Float(num)) => FieldValue::Number(*num),
@@ -360,7 +353,7 @@ fn pod_array_to_field_value(list: &Vec<Pod>) -> FieldValue {
 fn pod_hash_to_field_value(hash: &HashMap<String, Pod>) -> FieldValue {
     //match Pod::Hash(hash.clone()).deserialize::<serde_json::Value>() {
     match Pod::Hash(hash.clone()).to_untagged_json_string() {
-        Ok(val) => FieldValue::String(val.to_string()),
+        Ok(val) => FieldValue::String(val),
         Err(_) => FieldValue::Null,
     }
 }
@@ -372,7 +365,7 @@ fn execute_function(func: &Function, data: &Pod) -> Result<FieldValue, String> {
     match func.name.to_uppercase().as_str() {
         "DATEADD" => Ok(execute_function_date_add(func, data)?),
         "DATE" => Ok(execute_function_date(func, data)?),
-        _ => Err(format!("TODO: Implement function execution: {:?}!", func)),
+        _ => Err(format!("TODO: Implement function execution: {func:?}!")),
     }
 }
 
@@ -470,8 +463,7 @@ fn execute_function_date_add(func: &Function, data: &Pod) -> Result<FieldValue, 
         Ok(date) => date,
         Err(_) => {
             return Err(format!(
-                "Function DATEADD did not succeed to parse {:?} into a date with format \"{:?}\"",
-                date_str, format_str
+                "Function DATEADD did not succeed to parse {date_str:?} into a date with format \"{format_str:?}\""
             ))
         }
     };
@@ -496,17 +488,14 @@ fn execute_function_date_add(func: &Function, data: &Pod) -> Result<FieldValue, 
         "NANOSECOND" => naive_datetime.checked_add_signed(chrono::Duration::nanoseconds(number as i64)),
         _ => {
             return Err(format!(
-                "Function DATEADD expects first argument to be a valid interval, but found: {:?}",
-                interval
+                "Function DATEADD expects first argument to be a valid interval, but found: {interval:?}"
             ))
         }
     } {
         Some(result_date) => result_date,
         None => {
             return Err(format!(
-                "Function DATEADD expects second argument to be a number within `interval` range, but found: {} for interval: {}",
-                number,
-                interval
+                "Function DATEADD expects second argument to be a number within `interval` range, but found: {number} for interval: {interval}"
             ))
         }
     };
@@ -570,8 +559,7 @@ fn execute_function_date(func: &Function, data: &Pod) -> Result<FieldValue, Stri
         Ok(date) => date,
         Err(_) => {
             return Err(format!(
-                "Function DATE did not succeed to parse {:?} into a date with format \"{:?}\"",
-                date_str, format_str
+                "Function DATE did not succeed to parse {date_str:?} into a date with format \"{format_str:?}\""
             ))
         }
     };
@@ -587,10 +575,10 @@ fn parse_naive_datetime(input: &str, format: &Option<String>) -> Result<NaiveDat
             return Ok(naive_date
                 .and_hms_opt(0, 0, 0)
                 .expect("Failed to parse date"));
-        };
+        }
         return match NaiveDateTime::parse_from_str(input, format) {
             Ok(naive_datetime) => Ok(naive_datetime),
-            Err(err) => Err(format!("Invalid input: {}; {}", input, err)),
+            Err(err) => Err(format!("Invalid input: {input}; {err}")),
         };
     }
     // Try to parse as
@@ -609,7 +597,7 @@ fn parse_naive_datetime(input: &str, format: &Option<String>) -> Result<NaiveDat
             .expect("Failed to parse date"))
     } else {
         // Return an error if neither format works
-        Err(format!("Invalid input: {}", input))
+        Err(format!("Invalid input: {input}"))
     }
 }
 

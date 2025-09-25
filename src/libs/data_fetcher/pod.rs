@@ -14,11 +14,11 @@ pub enum Pod {
 }
 
 impl Pod {
-    pub fn nested_get(&self, key: &str) -> Option<&Pod> {
+    #[must_use] pub fn nested_get(&self, key: &str) -> Option<&Self> {
         let mut current = self;
         for subkey in key.split('.') {
             match current {
-                Pod::Hash(hash) => match hash.get(subkey) {
+                Self::Hash(hash) => match hash.get(subkey) {
                     Some(pod) => current = pod,
                     None => return None,
                 },
@@ -28,19 +28,19 @@ impl Pod {
         Some(current)
     }
 
-    pub fn new_hash() -> Pod {
-        Pod::Hash(HashMap::new())
+    #[must_use] pub fn new_hash() -> Self {
+        Self::Hash(HashMap::new())
     }
 
-    pub fn new_array() -> Pod {
-        Pod::Array(Vec::new())
+    #[must_use] pub const fn new_array() -> Self {
+        Self::Array(Vec::new())
     }
 
     pub fn insert<T>(&mut self, key: String, value: T) -> Result<(), String>
     where
-        T: Into<Pod>,
+        T: Into<Self>,
     {
-        if let Pod::Hash(hash) = self {
+        if let Self::Hash(hash) = self {
             hash.insert(key, value.into());
             Ok(())
         } else {
@@ -50,9 +50,9 @@ impl Pod {
 
     pub fn push<T>(&mut self, value: T) -> Result<(), String>
     where
-        T: Into<Pod>,
+        T: Into<Self>,
     {
-        if let Pod::Array(array) = self {
+        if let Self::Array(array) = self {
             array.push(value.into());
             Ok(())
         } else {
@@ -70,62 +70,62 @@ impl Pod {
 
     // TODO: Figure out how to better deal with untagged so i don't have to do this crazy
     // conversion hack
-    pub fn to_gray_matter_pod(&self) -> gray_matter::Pod {
+    #[must_use] pub fn to_gray_matter_pod(&self) -> gray_matter::Pod {
         match self {
-            Pod::Array(array) => {
-                gray_matter::Pod::Array(array.iter().map(|x| x.to_gray_matter_pod()).collect())
+            Self::Array(array) => {
+                gray_matter::Pod::Array(array.iter().map(Self::to_gray_matter_pod).collect())
             }
-            Pod::Hash(hash) => gray_matter::Pod::Hash(
+            Self::Hash(hash) => gray_matter::Pod::Hash(
                 hash.iter()
                     .map(|(k, v)| (k.clone(), v.to_gray_matter_pod()))
                     .collect(),
             ),
-            Pod::String(s) => gray_matter::Pod::String(s.clone()),
-            Pod::Integer(i) => gray_matter::Pod::Integer(*i),
-            Pod::Float(f) => gray_matter::Pod::Float(*f),
-            Pod::Boolean(b) => gray_matter::Pod::Boolean(*b),
-            Pod::Null => gray_matter::Pod::Null,
+            Self::String(s) => gray_matter::Pod::String(s.clone()),
+            Self::Integer(i) => gray_matter::Pod::Integer(*i),
+            Self::Float(f) => gray_matter::Pod::Float(*f),
+            Self::Boolean(b) => gray_matter::Pod::Boolean(*b),
+            Self::Null => gray_matter::Pod::Null,
         }
     }
 
-    pub fn as_string(&self) -> Option<String> {
+    #[must_use] pub fn as_string(&self) -> Option<String> {
         match *self {
-            Pod::String(ref value) => Some(value.clone()),
+            Self::String(ref value) => Some(value.clone()),
             _ => None,
         }
     }
 
-    pub fn as_i64(&self) -> Option<i64> {
+    #[must_use] pub const fn as_i64(&self) -> Option<i64> {
         match *self {
-            Pod::Integer(ref value) => Some(*value),
+            Self::Integer(ref value) => Some(*value),
             _ => None,
         }
     }
 
-    pub fn as_f64(&self) -> Option<f64> {
+    #[must_use] pub const fn as_f64(&self) -> Option<f64> {
         match *self {
-            Pod::Float(ref value) => Some(*value),
+            Self::Float(ref value) => Some(*value),
             _ => None,
         }
     }
 
-    pub fn as_bool(&self) -> Option<bool> {
+    #[must_use] pub const fn as_bool(&self) -> Option<bool> {
         match *self {
-            Pod::Boolean(ref value) => Some(*value),
+            Self::Boolean(ref value) => Some(*value),
             _ => None,
         }
     }
 
-    pub fn as_vec(&self) -> Option<Vec<Pod>> {
+    #[must_use] pub fn as_vec(&self) -> Option<Vec<Self>> {
         match *self {
-            Pod::Array(ref value) => Some(value.clone()),
+            Self::Array(ref value) => Some(value.clone()),
             _ => None,
         }
     }
 
-    pub fn as_hashmap(&self) -> Option<HashMap<String, Pod>> {
+    #[must_use] pub fn as_hashmap(&self) -> Option<HashMap<String, Self>> {
         match *self {
-            Pod::Hash(ref value) => Some(value.clone()),
+            Self::Hash(ref value) => Some(value.clone()),
             _ => None,
         }
     }
@@ -134,11 +134,11 @@ impl Pod {
 impl std::fmt::Display for Pod {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Pod::Null => write!(f, "NULL"),
-            Pod::String(ref value) => write!(f, "{}", value),
-            Pod::Integer(ref value) => write!(f, "{}", value),
-            Pod::Float(ref value) => write!(f, "{}", value),
-            Pod::Boolean(ref value) => write!(f, "{}", value),
+            Self::Null => write!(f, "NULL"),
+            Self::String(ref value) => write!(f, "{value}"),
+            Self::Integer(ref value) => write!(f, "{value}"),
+            Self::Float(ref value) => write!(f, "{value}"),
+            Self::Boolean(ref value) => write!(f, "{value}"),
             _ => write!(f, "{}", self.to_untagged_json_string().unwrap()),
         }
     }
@@ -195,36 +195,36 @@ impl From<Pod> for HashMap<String, Pod> {
 
 impl From<i64> for Pod {
     fn from(val: i64) -> Self {
-        Pod::Integer(val)
+        Self::Integer(val)
     }
 }
 
 impl From<f64> for Pod {
     fn from(val: f64) -> Self {
-        Pod::Float(val)
+        Self::Float(val)
     }
 }
 
 impl From<String> for Pod {
     fn from(val: String) -> Self {
-        Pod::String(val)
+        Self::String(val)
     }
 }
 
 impl From<bool> for Pod {
     fn from(val: bool) -> Self {
-        Pod::Boolean(val)
+        Self::Boolean(val)
     }
 }
 
-impl From<Vec<Pod>> for Pod {
-    fn from(val: Vec<Pod>) -> Self {
-        Pod::Array(val)
+impl From<Vec<Self>> for Pod {
+    fn from(val: Vec<Self>) -> Self {
+        Self::Array(val)
     }
 }
 
-impl From<HashMap<String, Pod>> for Pod {
-    fn from(val: HashMap<String, Pod>) -> Self {
-        Pod::Hash(val)
+impl From<HashMap<String, Self>> for Pod {
+    fn from(val: HashMap<String, Self>) -> Self {
+        Self::Hash(val)
     }
 }
