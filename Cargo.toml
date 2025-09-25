@@ -52,3 +52,13 @@ criterion = "0.5.1"
 [[bench]]
 name = "query_benchmark"
 harness = false
+
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+enum_glob_use = "deny"
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+unwrap_used = "deny"
